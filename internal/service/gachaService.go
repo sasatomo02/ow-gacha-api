@@ -46,13 +46,15 @@ func NewGachaService(util *UtilService, repo *repository.HeroRepository) GachaSe
 		utilService: util,
 		heroRepo:    repo,
 		r:           r,
-		heroPool:    heroPool, // ★ 初期化した道具を struct にセット
+		heroPool:    heroPool,
 	}
 }
 
 func (s *gachaServiceImpl) GenerateTeam(userName []string) ([]domain.GachaResult, error) {
 
 	var results []domain.GachaResult
+
+	assignedHeroes := make(map[string]struct{})
 
 	role, err := s.utilService.GenerateDefaultRoleGacha()
 
@@ -69,18 +71,27 @@ func (s *gachaServiceImpl) GenerateTeam(userName []string) ([]domain.GachaResult
 			return nil, errors.New("Hero cache is empty for role: " + playerRole)
 		}
 
-		randomIndex := s.r.Intn(len(heroList))
-		randomHero := heroList[randomIndex]
+		var availableHeroes []domain.Hero
+		for _, hero := range heroList {
+			if _, isAssigned := assignedHeroes[hero.HeroName]; !isAssigned {
+				availableHeroes = append(availableHeroes, hero)
+			}
+		}
+
+		if len(availableHeroes) == 0 {
+			return nil, errors.New("Not enough unassigned heroes for role: " + playerRole)
+		}
+
+		randomIndex := s.r.Intn(len(availableHeroes))
+		randomHero := availableHeroes[randomIndex]
 
 		result := domain.GachaResult{
 			PlayerName: playerName,
 			Role:       playerRole,
 			HeroName:   randomHero.HeroName,
-			//todo ヒーロー名をDBから取得
-			//todo DBで取得、MAPへIDとヒーロー名を入れて
-			//todo サイズで乱数生成
 		}
 		results = append(results, result)
+		assignedHeroes[randomHero.HeroName] = struct{}{}
 	}
 
 	return results, nil
